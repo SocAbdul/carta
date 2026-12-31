@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CARTA — quién, qué día y cuánto, sin llevarse el texto</title>
+    <meta
+      name="description"
+      content="Pegas una carta de Hacienda, del banco o del casero. Un modelo de lenguaje la lee en tu navegador y solo muestra el nombre, la fecha y el importe si están escritos tal cual."
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href="https://socabdul.github.io/carta/" />
+    <meta property="og:title" content="CARTA — la carta, sin llevársela nadie" />
+    <meta
+      property="og:description"
+      content="Un modelo corre en tu navegador. Si el nombre, la fecha o el importe no están escritos tal cual, no salen."
+    />
+    <meta property="og:url" content="https://socabdul.github.io/carta/" />
+    <meta property="og:type" content="website" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --paper: #f4f0e6;
+        --ink: #1c1914;
+        --muted: #5c564c;
+        --card: #fbf8f1;
+        --line: #ddd4c4;
+        --mark: #7a3e12;
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-font-smoothing: antialiased; }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: "IBM Plex Sans", sans-serif;
+        font-size: 17px;
+        line-height: 1.5;
+      }
+      h1, h2 { font-family: "IBM Plex Serif", serif; font-weight: 500; text-wrap: balance; }
+      a { color: inherit; }
+      header, main, footer { width: min(920px, calc(100% - 32px)); margin-inline: auto; }
+      header { display: flex; justify-content: space-between; gap: 16px; align-items: center; padding: 22px 0; }
+      .mark { font-family: "IBM Plex Serif", serif; letter-spacing: 0.12em; font-size: 20px; }
+      header a { font-size: 14px; text-underline-offset: 4px; }
+      h1 { font-size: clamp(40px, 6vw, 64px); line-height: 1.02; margin: 8px 0; }
+      .lede { max-width: 40rem; font-size: 18px; }
+      .quiet { color: var(--muted); font-size: 14px; }
+      textarea, button { font: inherit; color: inherit; }
+      textarea {
+        width: 100%;
+        min-height: 220px;
+        border: 1px solid var(--line);
+        background: white;
+        border-radius: 16px;
+        padding: 16px;
+        resize: vertical;
+      }
+      .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+      button { min-height: 44px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); padding: 0 16px; cursor: pointer; }
+      button.solid { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+      button:disabled { opacity: 0.55; cursor: progress; }
+      .grid { display: grid; gap: 12px; margin-top: 18px; }
+      @media (min-width: 760px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+      article { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; min-height: 120px; }
+      article span { display: block; color: var(--muted); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+      article strong { display: block; margin-top: 8px; font-size: 22px; font-family: "IBM Plex Serif", serif; font-weight: 500; overflow-wrap: anywhere; }
+      .status { min-height: 1.4em; color: var(--mark); }
+      footer { margin: 28px auto 48px; color: var(--muted); font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="mark">CARTA</div>
+      <a href="https://github.com/SocAbdul/carta">Código en GitHub</a>
+    </header>
+    <main>
+      <p class="quiet">Para una carta de Hacienda, del banco o del casero</p>
+      <h1>Quién escribe, qué día y cuánto.</h1>
+      <p class="lede">Pegas el texto. Un modelo de lenguaje lo lee en este navegador y no se lo lleva. Solo deja un dato si está escrito tal cual. Si no está, el hueco se queda vacío.</p>
+      <p class="quiet">La primera vez se descarga el modelo, unos 480 MB, y se queda en este navegador. Hace falta un ordenador. En el móvil se queda a medias.</p>
+      <div class="row">
+        <button type="button" id="example">Una carta de Hacienda</button>
+        <button type="button" id="clear">Vaciar</button>
+      </div>
+      <textarea id="letter" aria-label="Texto de la carta" placeholder="Pega aquí la carta."></textarea>
+      <div class="row">
+        <button class="solid" type="button" id="read">Leer la carta</button>
+        <button type="button" id="copy" hidden>Copiar la lectura</button>
+      </div>
+      <p class="status" id="status" role="status"></p>
+      <div class="grid">
+        <article><span>Quién</span><strong id="quien">—</strong></article>
+        <article><span>Fecha escrita</span><strong id="fecha">—</strong></article>
+        <article><span>Importe escrito</span><strong id="importe">—</strong></article>
+      </div>
+    </main>
+    <footer>
+      El modelo es Qwen2.5, de 500 millones de parámetros, en tu ordenador. No es un gestor ni un consejo. No suma dos cifras ni inventa un plazo: si la frase no está en la carta, no se muestra.
+    </footer>
+    <script type="module">
+      import { pipeline, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0";
+
+      env.allowLocalModels = false;
+      env.backends.onnx.wasm.numThreads = 1;
+
+      const letter = document.querySelector("#letter");
+      const status = document.querySelector("#status");
+      const read = document.querySelector("#read");
+      const copy = document.querySelector("#copy");
+      const fields = ["quien", "fecha", "importe"];
+      let generator;
+      let lastNote = "";
+
+      const sample = `Agencia Tributaria. Estimado Antonio Ruiz: tiene un pago pendiente de 186,40 euros del ejercicio 2024. El plazo finaliza el 12 de febrero de 2026. De no atender este requerimiento, se iniciará el procedimiento de apremio. Puede pagar en el Banco Santander o en la calle Numancia 12, Barcelona.`;
+
+      document.querySelector("#example").onclick = () => {
+        letter.value = sample;
+      };
+      document.querySelector("#clear").onclick = () => {
+        letter.value = "";
+        paint({ quien: "", fecha: "", importe: "" });
+        status.textContent = "";
+        copy.hidden = true;
+      };
+
+      function paint(data) {
+        for (const key of fields) {
+          document.querySelector("#" + key).textContent = data[key] || "—";
+        }
+        const lines = ["Lectura de la carta"];
+        if (data.quien) lines.push("Quién: " + data.quien);
+        if (data.fecha) lines.push("Fecha: " + data.fecha);
+        if (data.importe) lines.push("Importe: " + data.importe);
+        if (lines.length === 1) lines.push("No hay un nombre, una fecha o un importe que se pueda copiar tal cual.");
+        lastNote = lines.join("\n");
+      }
+
+      function accept(source, raw) {
+        const start = raw.indexOf("{");
+        if (start < 0) return { quien: "", fecha: "", importe: "" };
+        let depth = 0;
+        let end = -1;
+        for (let i = start; i < raw.length; i++) {
+          if (raw[i] === "{") depth += 1;
+          else if (raw[i] === "}") {
+            depth -= 1;
+            if (depth === 0) {
+              end = i;
+              break;
+            }
+          }
+        }
+        if (end < 0) return { quien: "", fecha: "", importe: "" };
+        let data;
+        try {
+          data = JSON.parse(raw.slice(start, end + 1));
+        } catch {
+          return { quien: "", fecha: "", importe: "" };
+        }
+        const hay = source.replace(/\s+/g, " ");
+        const clean = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
+        const copied = (value) => value && hay.includes(value);
+        const quien = clean(data.quien);
+        const fecha = clean(data.fecha);
+        const importe = clean(data.importe);
+        return {
+          quien: copied(quien) && quien.length >= 4 && /^[A-ZÁÉÍÓÚÑ]/.test(quien) ? quien : "",
+          fecha: copied(fecha) && /\d/.test(fecha) ? fecha : "",
+          importe: copied(importe) && /\d/.test(importe) && /euro|€/i.test(importe) ? importe : "",
+        };
+      }
+
+      read.onclick = async () => {
+        const source = letter.value.trim();
+        if (source.length < 20) {
+          status.textContent = "Pega la carta entera, no solo una frase.";
+          return;
+        }
+        read.disabled = true;
+        copy.hidden = true;
+        try {
+          if (!generator) {
+            status.textContent = "Preparando el modelo…";
+            const device = navigator.gpu ? "webgpu" : "wasm";
+            generator = await pipeline("text-generation", "onnx-community/Qwen2.5-0.5B-Instruct", {
+              dtype: "q4f16",
+              device,
+              progress_callback(info) {
+                if (info.status === "progress" && Number.isFinite(info.progress)) {
+                  status.textContent = "Descargando el modelo… " + Math.round(info.progress) + " %";
+                }
+              },
+            });
+          }
+          status.textContent = "Leyendo…";
+          const output = await generator(
+            [
+              {
+                role: "system",
+                content:
+                  'Copias palabras de la carta, tal cual. No calcules, no traduzcas, no uses el ejemplo. Si no está, deja comillas vacías. Responde solo un JSON: {"quien":"","fecha":"","importe":""}',
+              },
+              { role: "user", content: "Carta: El plazo acaba el 5 de enero de 2026. Deben 20 euros a Lucía Serra." },
+              { role: "assistant", content: '{"quien":"Lucía Serra","fecha":"5 de enero de 2026","importe":"20 euros"}' },
+              { role: "user", content: "Carta: " + source },
+            ],
+            { max_new_tokens: 60, do_sample: false },
+          );
+          const text = output[0].generated_text.at(-1).content;
+          const data = accept(source, text);
+          paint(data);
+          const found = fields.filter((key) => data[key]).length;
+          status.textContent = found
+            ? "Solo está lo que la carta dice, copiado tal cual."
+            : "No he podido copiar un nombre, una fecha o un importe. No relleno el hueco.";
+          copy.hidden = false;
+        } catch (error) {
+          status.textContent = "No se ha podido leer aquí. Prueba en un ordenador, con Chrome o Edge.";
+          console.error(error);
+        } finally {
+          read.disabled = false;
+        }
+      };
+
+      copy.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(lastNote);
+          copy.textContent = "Copiado";
+        } catch {
+          copy.textContent = "Selecciona el texto";
+        }
+        setTimeout(() => {
+          copy.textContent = "Copiar la lectura";
+        }, 1400);
+      };
+
+      paint({ quien: "", fecha: "", importe: "" });
+    </script>
+  </body>
+</html>
